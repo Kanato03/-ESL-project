@@ -8,6 +8,7 @@
 #include "timer_ctrl.h"
 #include "button_ctrl.h"
 #include "flash_storage.h"
+#include "cli_ctrl.h"
 #include "app_error.h"
 #include "nrf_log.h"
 #include "nrf_log_ctrl.h"
@@ -95,6 +96,12 @@ int main(void)
     vector_table_setup();
     gpio_output_voltage_setup();
     logs_init();
+
+#if ESTC_USB_CLI_ENABLED
+    cli_ctrl_init();
+    NRF_LOG_INFO("USB CLI is available on the second CDC ACM port");
+#endif
+
     timer_ctrl_init();
 
 #ifdef ERASE_COLOR_ON_BOOT

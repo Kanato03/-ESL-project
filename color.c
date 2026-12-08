@@ -27,3 +27,59 @@ rgb_t color_hsv_to_rgb(hsv_t hsv)
 
     return rgb;
 }
+
+hsv_t color_rgb_to_hsv(rgb_t rgb)
+{
+    hsv_t hsv = { .h = 0, .s = 0, .v = 0 };
+
+    int32_t red   = rgb.r;
+    int32_t green = rgb.g;
+    int32_t blue  = rgb.b;
+
+    int32_t max = (red > green) ? ((red > blue) ? red : blue) : ((green > blue) ? green : blue);
+    int32_t min = (red < green) ? ((red < blue) ? red : blue) : ((green < blue) ? green : blue);
+    int32_t delta = max - min;
+
+    hsv.v = (uint8_t)((max * BRIGHTNESS_MAX) / RGB_MAX);
+
+    if (max == 0)
+    {
+        return hsv;
+    }
+
+    hsv.s = (uint8_t)((delta * SATURATION_MAX) / max);
+
+    if (delta == 0)
+    {
+        return hsv;
+    }
+
+    int32_t hue;
+
+    if (max == red)
+    {
+        hue = (60 * (green - blue)) / delta;
+    }
+    else if (max == green)
+    {
+        hue = 120 + ((60 * (blue - red)) / delta);
+    }
+    else
+    {
+        hue = 240 + ((60 * (red - green)) / delta);
+    }
+
+    if (hue < 0)
+    {
+        hue += HUE_MAX;
+    }
+
+    if (hue >= HUE_MAX)
+    {
+        hue -= HUE_MAX;
+    }
+
+    hsv.h = (uint16_t)hue;
+
+    return hsv;
+}

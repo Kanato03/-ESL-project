@@ -23,5 +23,6 @@ typedef struct
 } rgb_t;
 
 rgb_t color_hsv_to_rgb(hsv_t hsv);
+hsv_t color_rgb_to_hsv(rgb_t rgb);
 
 #endif

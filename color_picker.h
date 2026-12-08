@@ -27,6 +27,8 @@ void color_picker_on_button(button_event_t evt);
 
 input_mode_t color_picker_mode(void);
 hsv_t color_picker_hsv(void);
+void color_picker_set_hsv(hsv_t hsv);
+void color_picker_set_rgb(rgb_t rgb);
 const char * color_picker_mode_name(input_mode_t mode);
 
 extern volatile bool g_mode_changed;

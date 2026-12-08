@@ -84,6 +84,15 @@ SRC_FILES += \
   $(PROJ_DIR)/flash_storage.c \
   $(PROJ_DIR)/main.c \
 
+# USB command line interface on an additional CDC ACM port.
+#   make ESTC_USB_CLI_ENABLED=1 dfu  - device exposes a second COM port with the CLI
+#   make ESTC_USB_CLI_ENABLED=0 dfu  - device keeps the Workshop 6 behaviour, one COM port only
+ESTC_USB_CLI_ENABLED ?= 1
+CFLAGS += -DESTC_USB_CLI_ENABLED=$(ESTC_USB_CLI_ENABLED)
+ifeq ($(ESTC_USB_CLI_ENABLED),1)
+SRC_FILES += $(PROJ_DIR)/cli_ctrl.c
+endif
+
 # Include folders common to all targets
 INC_FOLDERS += \
   $(SOFTDEVICE_DIR)/headers \

@@ -33,9 +33,26 @@ static const char * const m_mode_names[INPUT_MODE_COUNT] =
     "BRIGHTNESS"
 };
 
+static void led1_update(void);
+
 static void color_apply(void)
 {
     led_ctrl_set_rgb(color_hsv_to_rgb(m_hsv));
+}
+
+static void color_picker_reset_mode(void)
+{
+    m_mode        = INPUT_MODE_NONE;
+    m_adjusting   = false;
+    m_step_acc_ms = 0;
+    m_hold_log_ms = 0;
+    m_blink_ms    = 0;
+
+    app_timer_stop(m_tick_timer);
+
+    led1_update();
+
+    g_mode_changed = true;
 }
 
 static uint8_t ping_pong_step(uint8_t value, uint8_t max, bool * p_up)
@@ -213,6 +230,32 @@ hsv_t color_picker_hsv(void)
     CRITICAL_REGION_EXIT();
 
     return hsv;
+}
+
+void color_picker_set_hsv(hsv_t hsv)
+{
+    color_picker_reset_mode();
+
+    CRITICAL_REGION_ENTER();
+    m_hsv = hsv;
+    CRITICAL_REGION_EXIT();
+
+    color_apply();
+
+    g_color_summary = true;
+}
+
+void color_picker_set_rgb(rgb_t rgb)
+{
+    color_picker_reset_mode();
+
+    CRITICAL_REGION_ENTER();
+    m_hsv = color_rgb_to_hsv(rgb);
+    CRITICAL_REGION_EXIT();
+
+    led_ctrl_set_rgb(rgb);
+
+    g_color_summary = true;
 }
 
 const char * color_picker_mode_name(input_mode_t mode)
