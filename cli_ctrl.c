@@ -14,6 +14,7 @@
 #include "cli_ctrl.h"
 #include "color.h"
 #include "color_picker.h"
+#include "color_storage.h"
 
 #define CLI_CTRL_COMM_INTERFACE  ESTC_USB_CLI_CDC_ACM_COMM_INTERFACE
 #define CLI_CTRL_DATA_INTERFACE  ESTC_USB_CLI_CDC_ACM_DATA_INTERFACE
@@ -23,12 +24,24 @@
 
 #define CLI_CTRL_CMD_RGB   "RGB"
 #define CLI_CTRL_CMD_HSV   "HSV"
+#define CLI_CTRL_CMD_ADD_RGB_COLOR  "add_rgb_color"
+#define CLI_CTRL_CMD_ADD_HSV_COLOR  "add_hsv_color"
+#define CLI_CTRL_CMD_ADD_CURRENT_COLOR "add_current_color"
+#define CLI_CTRL_CMD_DEL_COLOR      "del_color"
+#define CLI_CTRL_CMD_APPLY_COLOR    "apply_color"
+#define CLI_CTRL_CMD_LIST_COLORS    "list_colors"
 #define CLI_CTRL_CMD_HELP  "help"
 
 #define CLI_CTRL_MSG_UNKNOWN  "Unknown command"
 #define CLI_CTRL_MSG_HELP     "Commands:\r\n" \
                              "  RGB <r> <g> <b>  Set color by RGB values (0-255)\r\n" \
                              "  HSV <h> <s> <v>  Set color by HSV values (h 0-360, s/v 0-100)\r\n" \
+                             "  add_rgb_color <r> <g> <b> <name>  Save an RGB color\r\n" \
+                             "  add_hsv_color <h> <s> <v> <name>  Save an HSV color\r\n" \
+                             "  add_current_color <name>  Save the current color\r\n" \
+                             "  del_color <name>  Delete a saved color\r\n" \
+                             "  apply_color <name>  Apply a saved color\r\n" \
+                             "  list_colors  List saved colors\r\n" \
                              "  help             Show this list\r\n"
 
 #define CLI_CTRL_LINE_END     "\r\n"
@@ -178,6 +191,36 @@ static bool cli_args_finished(const char * p_str)
     return (*p_str == '\0');
 }
 
+static bool cli_parse_name(const char ** p_str, char * p_name)
+{
+    const char * p = *p_str;
+    size_t length = 0;
+
+    while ((*p == ' ') || (*p == '\t'))
+    {
+        p++;
+    }
+
+    while ((*p != ' ') && (*p != '\t') && (*p != '\0'))
+    {
+        if (length >= (COLOR_STORAGE_NAME_SIZE - 1))
+        {
+            return false;
+        }
+
+        p_name[length++] = *p++;
+    }
+
+    if (length == 0)
+    {
+        return false;
+    }
+
+    p_name[length] = '\0';
+    *p_str = p;
+    return true;
+}
+
 static void cli_handle_rgb(const char * p_args)
 {
     uint32_t red;
@@ -260,6 +303,162 @@ static void cli_handle_hsv(const char * p_args)
     cli_tx_append_text(CLI_CTRL_LINE_END);
 }
 
+static void cli_handle_add_rgb_color(const char * p_args)
+{
+    uint32_t red;
+    uint32_t green;
+    uint32_t blue;
+    char name[COLOR_STORAGE_NAME_SIZE];
+
+    if (!cli_parse_value(&p_args, RGB_MAX, &red) ||
+        !cli_parse_value(&p_args, RGB_MAX, &green) ||
+        !cli_parse_value(&p_args, RGB_MAX, &blue) ||
+        !cli_parse_name(&p_args, name) ||
+        !cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    rgb_t rgb = { .r = (uint8_t)red, .g = (uint8_t)green, .b = (uint8_t)blue };
+    hsv_t hsv = color_rgb_to_hsv(rgb);
+
+    if (!color_storage_add(name, hsv))
+    {
+        cli_tx_append_text("Unable to save color");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    cli_tx_format("Saved color %s", name);
+    cli_tx_append_text(CLI_CTRL_LINE_END);
+}
+
+static void cli_handle_add_hsv_color(const char * p_args)
+{
+    uint32_t hue;
+    uint32_t saturation;
+    uint32_t brightness;
+    char name[COLOR_STORAGE_NAME_SIZE];
+
+    if (!cli_parse_value(&p_args, HUE_MAX, &hue) ||
+        !cli_parse_value(&p_args, SATURATION_MAX, &saturation) ||
+        !cli_parse_value(&p_args, BRIGHTNESS_MAX, &brightness) ||
+        !cli_parse_name(&p_args, name) ||
+        !cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    hsv_t hsv = { .h = (uint16_t)hue, .s = (uint8_t)saturation, .v = (uint8_t)brightness };
+
+    if (!color_storage_add(name, hsv))
+    {
+        cli_tx_append_text("Unable to save color");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    cli_tx_format("Saved color %s", name);
+    cli_tx_append_text(CLI_CTRL_LINE_END);
+}
+
+static void cli_handle_add_current_color(const char * p_args)
+{
+    char name[COLOR_STORAGE_NAME_SIZE];
+
+    if (!cli_parse_name(&p_args, name) || !cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    if (!color_storage_add(name, color_picker_hsv()))
+    {
+        cli_tx_append_text("Unable to save color");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    cli_tx_format("Saved current color as %s", name);
+    cli_tx_append_text(CLI_CTRL_LINE_END);
+}
+
+static void cli_handle_del_color(const char * p_args)
+{
+    char name[COLOR_STORAGE_NAME_SIZE];
+
+    if (!cli_parse_name(&p_args, name) || !cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    if (!color_storage_remove(name))
+    {
+        cli_tx_append_text("Color not found");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    cli_tx_format("Deleted color %s", name);
+    cli_tx_append_text(CLI_CTRL_LINE_END);
+}
+
+static void cli_handle_apply_color(const char * p_args)
+{
+    char name[COLOR_STORAGE_NAME_SIZE];
+
+    if (!cli_parse_name(&p_args, name) || !cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    hsv_t hsv;
+    if (!color_storage_find(name, &hsv))
+    {
+        cli_tx_append_text("Color not found");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    color_picker_set_hsv(hsv);
+    cli_tx_format("Applied color %s", name);
+    cli_tx_append_text(CLI_CTRL_LINE_END);
+}
+
+static void cli_handle_list_colors(const char * p_args)
+{
+    if (!cli_args_finished(p_args))
+    {
+        cli_unknown_command();
+        return;
+    }
+
+    uint8_t count = color_storage_count();
+    if (count == 0)
+    {
+        cli_tx_append_text("No saved colors");
+        cli_tx_append_text(CLI_CTRL_LINE_END);
+        return;
+    }
+
+    cli_tx_append_text("Saved colors:\r\n");
+    for (uint8_t i = 0; i < count; i++)
+    {
+        char name[COLOR_STORAGE_NAME_SIZE];
+        hsv_t hsv;
+
+        if (color_storage_get(i, name, sizeof(name), &hsv))
+        {
+            cli_tx_format("  %s H=%u S=%u V=%u", name, hsv.h, hsv.s, hsv.v);
+            cli_tx_append_text(CLI_CTRL_LINE_END);
+        }
+    }
+}
+
 static void cli_handle_help(const char * p_args)
 {
     if (!cli_args_finished(p_args))
@@ -294,6 +493,42 @@ static void cli_handle_line(void)
     if (cli_match_command(&p_args, CLI_CTRL_CMD_HSV))
     {
         cli_handle_hsv(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_ADD_RGB_COLOR))
+    {
+        cli_handle_add_rgb_color(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_ADD_HSV_COLOR))
+    {
+        cli_handle_add_hsv_color(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_ADD_CURRENT_COLOR))
+    {
+        cli_handle_add_current_color(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_DEL_COLOR))
+    {
+        cli_handle_del_color(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_APPLY_COLOR))
+    {
+        cli_handle_apply_color(p_args);
+        return;
+    }
+
+    if (cli_match_command(&p_args, CLI_CTRL_CMD_LIST_COLORS))
+    {
+        cli_handle_list_colors(p_args);
         return;
     }
 

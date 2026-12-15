@@ -8,6 +8,7 @@
 #include "timer_ctrl.h"
 #include "button_ctrl.h"
 #include "flash_storage.h"
+#include "color_storage.h"
 #include "cli_ctrl.h"
 #include "app_error.h"
 #include "nrf_log.h"
@@ -107,7 +108,8 @@ int main(void)
 #ifdef ERASE_COLOR_ON_BOOT
     // One-time cleanup build: make clean && make ERASE_COLOR=1 dfu
     flash_storage_erase();
-    NRF_LOG_INFO("Saved color erased");
+    color_storage_erase();
+    NRF_LOG_INFO("Saved colors erased");
 #endif
 
     led_ctrl_init();

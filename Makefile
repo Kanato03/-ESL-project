@@ -82,6 +82,7 @@ SRC_FILES += \
   $(PROJ_DIR)/timer_ctrl.c \
   $(PROJ_DIR)/button_ctrl.c \
   $(PROJ_DIR)/flash_storage.c \
+  $(PROJ_DIR)/color_storage.c \
   $(PROJ_DIR)/main.c \
 
 # USB command line interface on an additional CDC ACM port.
