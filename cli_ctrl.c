@@ -49,6 +49,7 @@
 static char     m_rx_char;
 static char     m_line_buffer[CLI_CTRL_LINE_BUFFER_SIZE];
 static uint16_t m_line_length;
+static uint16_t m_line_overflow_length;
 static bool     m_line_overflow;
 static bool     m_line_ended_by_cr;
 static bool     m_port_opened;
@@ -544,6 +545,7 @@ static void cli_handle_line(void)
 static void cli_line_reset(void)
 {
     m_line_length      = 0;
+    m_line_overflow_length = 0;
     m_line_overflow    = false;
     m_line_buffer[0]   = '\0';
 }
@@ -587,6 +589,21 @@ static void cli_rx_process(const char * p_data, size_t length)
             cli_tx_append("\r\n", 2);
             cli_line_finish();
         }
+        else if ((c == '\b') || (c == 0x7F))
+        {
+            if (m_line_overflow_length > 0)
+            {
+                m_line_overflow_length--;
+                m_line_overflow = (m_line_overflow_length > 0);
+                cli_tx_append("\b \b", 3);
+            }
+            else if (m_line_length > 0)
+            {
+                m_line_length--;
+                m_line_buffer[m_line_length] = '\0';
+                cli_tx_append("\b \b", 3);
+            }
+        }
         else
         {
             m_line_ended_by_cr = false;
@@ -599,6 +616,10 @@ static void cli_rx_process(const char * p_data, size_t length)
             else
             {
                 m_line_overflow = true;
+                if (m_line_overflow_length < UINT16_MAX)
+                {
+                    m_line_overflow_length++;
+                }
             }
         }
     }
